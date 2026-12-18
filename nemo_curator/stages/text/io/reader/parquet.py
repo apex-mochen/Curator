@@ -69,6 +69,14 @@ class ParquetReaderStage(BaseFileReader):
             and set(read_kwargs) <= {"engine", "dtype_backend", "columns"}
         ):
             tables = [pq.read_table(path, columns=read_kwargs.get("columns")) for path in paths]
+            # Arrow keeps the first table's metadata. A stored index in one file
+            # can be a regular data column in another.
+            indexes = [(t.schema.pandas_metadata or {}).get("index_columns", []) for t in tables]
+            if any(index != indexes[0] for index in indexes[1:]):
+                return pd.concat(
+                    (t.to_pandas(types_mapper=pd.ArrowDtype) for t in tables),
+                    ignore_index=True,
+                )
             try:
                 table = pa.concat_tables(tables, promote_options="permissive")
             except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError):
