@@ -1,0 +1,25 @@
+name: Parquet reader Linux regression
+on:
+  push:
+    branches: [ci/parquet-2629-linux]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RAY_USAGE_STATS_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Install reader and test dependencies
+        run: |
+          python -m pip install "ray[default,data]==2.57.0" cosmos-xenna==0.2.0 numpy==2.3.5 pandas==3.0.3 pyarrow==23.0.1 pytest==9.0.3 pytest-loguru==0.4.1 loguru fsspec hydra-core psutil requests pyyaml lmdb
+          python -m pip install --no-deps -e .
+      - name: Run the entire Parquet reader test file with the repository RayClient
+        run: python -m pytest -vv tests/stages/text/io/reader/test_parquet.py
